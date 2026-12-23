@@ -1,0 +1,23 @@
+{
+  "name": "ticket-management",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c blue,green \"cd apps/server && bun run dev\" \"cd apps/client && bun run dev\"",
+    "build": "cd apps/client && bun run build && cd ../server && bun run build",
+    "typecheck": "cd packages/shared && bun run typecheck && cd ../../apps/server && bun run typecheck && cd ../client && bun run typecheck",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:generate": "cd apps/server && bun run db:generate",
+    "db:migrate": "cd apps/server && bun run db:migrate",
+    "db:seed": "cd apps/server && bun run db:seed",
+    "db:studio": "cd apps/server && bun run db:studio"
+  },
+  "devDependencies": {
+    "concurrently": "latest",
+    "typescript": "latest"
+  }
+}
