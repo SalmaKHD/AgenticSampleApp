@@ -8,6 +8,20 @@
       "when": 1797712690655,
       "tag": "0000_blue_moon_knight",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798054630049,
+      "tag": "0001_keen_nemesis",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798054971359,
+      "tag": "0002_amusing_star_brand",
+      "breakpoints": true
     }
   ]
 }

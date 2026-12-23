@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createAgentSchema } from "@ticket/shared";
+import { createAgentSchema, USER_ROLE } from "@ticket/shared";
 import { requireAuth, requireRole } from "../middleware/auth";
 import {
   createAgent,
@@ -9,11 +9,11 @@ import {
 
 export const agentsRouter = Router();
 
-agentsRouter.get("/", requireAuth, requireRole("admin"), async (_req, res) => {
+agentsRouter.get("/", requireAuth, requireRole(USER_ROLE.ADMIN), async (_req, res) => {
   res.json(await listAgents());
 });
 
-agentsRouter.post("/", requireAuth, requireRole("admin"), async (req, res) => {
+agentsRouter.post("/", requireAuth, requireRole(USER_ROLE.ADMIN), async (req, res) => {
   const parsed = createAgentSchema.safeParse(req.body);
 
   if (!parsed.success) {

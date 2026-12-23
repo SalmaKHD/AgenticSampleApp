@@ -5,7 +5,7 @@ A full-stack ticket management app: Express + React + TypeScript on the Bun runt
 This repository currently implements the **authenticated ticket foundation** from [`implementation-plan.md`](./implementation-plan.md):
 
 - Admin / agent accounts with database-backed sessions
-- Admin creates additional agent accounts; public email/password sign-up is available and creates a non-staff `user` account
+- Admin creates additional agent accounts (no public sign-up)
 - Ticket intake, list/filter, detail view, status, single category, assignment, and conversation messages
 - React dashboard for agents, plus a public ticket submission form
 
@@ -102,13 +102,9 @@ bun run dev
 - Client: http://localhost:5173
 - API: http://localhost:4000 (health check: http://localhost:4000/api/health)
 
-Sign in with the seeded admin from `apps/server/.env` (defaults in `.env.example`):
+Sign in with the admin configured by `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` in `apps/server/.env`.
 
-```
-admin@example.com / admin12345
-```
-
-> Change these defaults in any shared environment. The seed script is idempotent and promotes the configured email to `admin` if it already exists.
+> Keep seed credentials in environment variables (`.env` is gitignored; `.env.example` has placeholders). The admin seed is idempotent: rerunning it updates the configured user to `admin` and refreshes its password, or creates the user if missing.
 
 ## Scripts
 
@@ -120,6 +116,7 @@ admin@example.com / admin12345
 | `bun run db:generate` | Generate Drizzle migration from schema changes |
 | `bun run db:migrate` | Apply pending migrations (Postgres or PGlite) |
 | `bun run db:seed` | Create admin (idempotent) and seed sample tickets if empty |
+| `bun run db:seed:admin` | Create or update only the admin account |
 | `bun run db:studio` | Drizzle Studio (Postgres only) |
 
 Reset local PGlite data: delete `apps/server/.pglite`, then run `bun run db:migrate && bun run db:seed`.
@@ -128,14 +125,13 @@ Reset local PGlite data: delete `apps/server/.pglite`, then run `bun run db:migr
 
 - Better Auth is configured in `apps/server/src/auth.ts` with the Drizzle adapter. **Sessions are stored in the database** (`session` table) and the cookie holds only the signed session token. Signing out or deleting a session row revokes access immediately.
 - The `session` table is defined in `apps/server/src/db/auth-schema.ts` and was generated with the Better Auth CLI.
-- Public sign-up is enabled through `POST /api/auth/sign-up/email` (no sign-up UI is included).
-- Roles: `admin`, `agent`, and `user`.
+- Public sign-up is disabled (`emailAndPassword.disableSignUp: true`), so `POST /api/auth/sign-up/email` is blocked.
+- Roles: `admin` and `agent`.
   - An admin account is seeded at deployment.
-  - Public sign-ups receive the non-staff `user` role and get `403` from staff-only ticket and user endpoints until promoted.
   - Admins manage agent accounts from `/agents` (or `POST /api/agents`); created agents receive the `agent` role.
   - Agents can work tickets and list users for assignment, but cannot create or list agent accounts.
 - Authorization is enforced server-side via `requireAuth` / `requireRole` middleware. Client route guards are UX only; the server does not treat a missing role as a staff role.
-- The admin plugin is enabled in Better Auth with `defaultRole: "user"` and `adminRoles: ["admin"]`; the client registers `adminClient()` for role typing and future admin features.
+- The admin plugin is enabled in Better Auth with `defaultRole: "agent"` and `adminRoles: ["admin"]`; the client registers `adminClient()` for role typing and future admin features.
 
 ### Session behavior
 
@@ -148,7 +144,7 @@ Reset local PGlite data: delete `apps/server/.pglite`, then run `bun run db:migr
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
 | `GET` | `/api/health` | public | Health check |
-| `ALL` | `/api/auth/*` | public | Better Auth endpoints (`sign-up/email`, `sign-in/email`, `sign-out`, `get-session`, ...) |
+| `ALL` | `/api/auth/*` | public | Better Auth endpoints (`sign-in/email`, `sign-out`, `get-session`, ...) |
 | `POST` | `/api/tickets` | public | Customer ticket intake; creates an `open`, uncategorized ticket + inbound message |
 | `GET` | `/api/tickets` | agent/admin | List tickets; filters: `status`, `category`, `assignedToUserId` |
 | `GET` | `/api/tickets/:id` | agent/admin | Ticket with its messages |

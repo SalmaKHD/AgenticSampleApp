@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { USER_ROLE } from "@ticket/shared";
 import { hashPassword } from "better-auth/crypto";
 import { db } from "../db";
 import { account, user } from "../db/auth-schema";
@@ -49,7 +50,7 @@ export async function createAgent(input: CreateAgentInput) {
       name: input.name,
       email: input.email.toLowerCase(),
       emailVerified: true,
-      role: "agent",
+      role: USER_ROLE.AGENT,
       createdAt: now,
       updatedAt: now,
     });
@@ -69,7 +70,7 @@ export async function createAgent(input: CreateAgentInput) {
     id,
     name: input.name,
     email: input.email.toLowerCase(),
-    role: "agent",
+    role: USER_ROLE.AGENT,
   };
 }
 

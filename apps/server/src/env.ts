@@ -9,8 +9,8 @@ const envSchema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url().default("http://localhost:4000"),
   TRUSTED_ORIGINS: z.string().default("http://localhost:5173"),
-  SEED_ADMIN_EMAIL: z.email().default("admin@example.com"),
-  SEED_ADMIN_PASSWORD: z.string().min(8).default("admin12345"),
+  SEED_ADMIN_EMAIL: z.email(),
+  SEED_ADMIN_PASSWORD: z.string().min(8),
   SEED_ADMIN_NAME: z.string().min(1).default("Admin"),
 });
 

@@ -1,5 +1,15 @@
 import { relations } from "drizzle-orm";
-import { pgTable, text, timestamp, boolean, index } from "drizzle-orm/pg-core";
+import { USER_ROLE, USER_ROLE_VALUES } from "@ticket/shared";
+import {
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  boolean,
+  index,
+} from "drizzle-orm/pg-core";
+
+export const userRoleEnum = pgEnum("user_role", USER_ROLE_VALUES);
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -12,7 +22,7 @@ export const user = pgTable("user", {
     .defaultNow()
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
-  role: text("role"),
+  role: userRoleEnum("role").default(USER_ROLE.AGENT).notNull(),
   banned: boolean("banned").default(false),
   banReason: text("ban_reason"),
   banExpires: timestamp("ban_expires"),

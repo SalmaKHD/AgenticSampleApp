@@ -1,59 +1,8 @@
-import { eq, sql } from "drizzle-orm";
-import { hashPassword } from "better-auth/crypto";
+import { sql } from "drizzle-orm";
 import { closeDb, db } from "../db";
-import { account, user } from "../db/auth-schema";
 import { ticketMessages, tickets } from "../db/tickets";
 import { env } from "../env";
-
-async function seedAdmin() {
-  const [existing] = await db
-    .select()
-    .from(user)
-    .where(eq(user.email, env.SEED_ADMIN_EMAIL))
-    .limit(1);
-
-  if (existing) {
-    if (existing.role !== "admin") {
-      await db
-        .update(user)
-        .set({ role: "admin" })
-        .where(eq(user.id, existing.id));
-      console.log(`Promoted existing user ${existing.email} to admin`);
-    } else {
-      console.log(`Admin ${existing.email} already exists`);
-    }
-    return existing.id;
-  }
-
-  const id = crypto.randomUUID();
-  const now = new Date();
-  const passwordHash = await hashPassword(env.SEED_ADMIN_PASSWORD);
-
-  await db.transaction(async (tx) => {
-    await tx.insert(user).values({
-      id,
-      name: env.SEED_ADMIN_NAME,
-      email: env.SEED_ADMIN_EMAIL,
-      emailVerified: true,
-      role: "admin",
-      createdAt: now,
-      updatedAt: now,
-    });
-
-    await tx.insert(account).values({
-      id: crypto.randomUUID(),
-      accountId: id,
-      providerId: "credential",
-      userId: id,
-      password: passwordHash,
-      createdAt: now,
-      updatedAt: now,
-    });
-  });
-
-  console.log(`Created admin ${env.SEED_ADMIN_EMAIL}`);
-  return id;
-}
+import { seedAdmin } from "./seed-admin";
 
 async function seedSampleTickets(adminId: string) {
   const [row] = await db

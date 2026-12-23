@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+export const USER_ROLE = {
+  ADMIN: "admin",
+  AGENT: "agent",
+} as const;
+
+export type UserRole = (typeof USER_ROLE)[keyof typeof USER_ROLE];
+export const USER_ROLE_VALUES = [USER_ROLE.ADMIN, USER_ROLE.AGENT] as const;
+export const userRoleSchema = z.enum(USER_ROLE_VALUES);
+
 export const TICKET_STATUSES = ["open", "resolved", "closed"] as const;
 export const TICKET_CATEGORIES = ["general", "technical", "refund"] as const;
 
@@ -83,7 +92,7 @@ export interface UserSummary {
   id: string;
   name: string;
   email: string;
-  role: string;
+  role: UserRole;
 }
 
 export type TicketFilters = {
