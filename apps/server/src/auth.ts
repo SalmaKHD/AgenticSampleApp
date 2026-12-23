@@ -16,12 +16,11 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
-    // Agents are created by an admin; there is no public sign-up.
-    disableSignUp: true,
   },
   plugins: [
     admin({
-      defaultRole: "agent",
+      // Self-registered accounts have no staff access until an admin promotes them.
+      defaultRole: "user",
       adminRoles: ["admin"],
     }),
   ],

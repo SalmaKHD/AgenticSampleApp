@@ -34,7 +34,7 @@ Sessions are **stored in the database**, not in stateless JWTs. Every authentica
 ### Configuration
 
 - **Better Auth** with the Drizzle adapter (`better-auth/adapters/drizzle`, provider `pg`).
-- **Email + password** sign-in for admin and agents; public sign-up is disabled (`disableSignUp: true`). Agents are created by an admin.
+- **Email + password** sign-in for admin, agents, and self-registered users. Public sign-up is enabled and assigns the non-staff `user` role; agents are created by an admin or promoted later.
 - Mounted on Express with `toNodeHandler(auth)` at `/api/auth/*splat` **before** `express.json()`.
 - CORS enabled for the configured trusted origins with `credentials: true`.
 - Server-side session lookup uses `auth.api.getSession({ headers: fromNodeHeaders(req.headers) })`.
@@ -48,12 +48,12 @@ Sessions are **stored in the database**, not in stateless JWTs. Every authentica
 
 ### Roles & user management
 
-- Roles: `admin`, `agent`.
+- Roles: `admin`, `agent`, and non-staff `user` for self-registered accounts.
 - Deployment creates **one admin account** (idempotent seed script driven by `SEED_ADMIN_*` env vars).
 - The admin creates additional `agent` accounts from the `/agents` page or `POST /api/agents`. Account creation is a server-side service (`apps/server/src/services/users.ts`) that inserts the Better Auth user + credential account with a hashed password (`hashPassword` from `better-auth/crypto`).
-- The Better Auth **admin plugin** is enabled for role fields and the client registers `adminClient()` for role typing / future admin features.
-- Authorization is enforced server-side with `requireAuth` and `requireRole(...)` middleware on every protected route; client route guards are UX only.
-- Sign-up endpoint returns `400 EMAIL_PASSWORD_SIGN_UP_DISABLED`.
+- Public sign-up via `POST /api/auth/sign-up/email` creates a `user` account. `user` accounts can authenticate and hold a database session but are denied (403) on staff-only ticket and user endpoints until an admin assigns a staff role.
+- The Better Auth **admin plugin** is enabled with `defaultRole: "user"` and `adminRoles: ["admin"]`; the client registers `adminClient()` for role typing / future admin features.
+- Authorization is enforced server-side with `requireAuth` and `requireRole(...)` middleware on every protected route; a missing role is denied. Client route guards are UX only.
 
 ### Auth tables
 

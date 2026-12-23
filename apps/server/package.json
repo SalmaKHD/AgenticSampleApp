@@ -14,19 +14,24 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@ticket/shared": "workspace:*",
     "better-auth": "latest",
     "cors": "latest",
     "dotenv": "^18.0.10",
+    "drizzle-orm": "^0.45.4",
     "express": "latest",
+    "pg": "^8.23.1",
     "zod": "latest"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/cors": "latest",
     "@types/express": "latest",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
     "prisma": "7.10.1",
     "typescript": "latest"
   }

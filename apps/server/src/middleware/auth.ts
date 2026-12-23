@@ -29,9 +29,9 @@ export function requireRole(...roles: string[]) {
     const session = res.locals.session as
       | { user: { role?: string | null } }
       | undefined;
-    const role = session?.user.role ?? "agent";
+    const role = session?.user.role;
 
-    if (!roles.includes(role)) {
+    if (!role || !roles.includes(role)) {
       res.status(403).json({ error: "Forbidden" });
       return;
     }

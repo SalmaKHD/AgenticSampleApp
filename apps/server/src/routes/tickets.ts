@@ -11,7 +11,7 @@ import {
 } from "@ticket/shared";
 import { db } from "../db";
 import { ticketMessages, tickets } from "../db/tickets";
-import { requireAuth } from "../middleware/auth";
+import { requireAuth, requireRole } from "../middleware/auth";
 
 export const ticketsRouter = Router();
 
@@ -51,7 +51,7 @@ ticketsRouter.post("/", async (req, res) => {
   res.status(201).json(ticket);
 });
 
-ticketsRouter.get("/", requireAuth, async (req, res) => {
+ticketsRouter.get("/", requireAuth, requireRole("admin", "agent"), async (req, res) => {
   const parsed = listQuerySchema.safeParse(req.query);
 
   if (!parsed.success) {
@@ -79,7 +79,7 @@ ticketsRouter.get("/", requireAuth, async (req, res) => {
   res.json(rows);
 });
 
-ticketsRouter.get("/:id", requireAuth, async (req, res) => {
+ticketsRouter.get("/:id", requireAuth, requireRole("admin", "agent"), async (req, res) => {
   const parsedId = idSchema.safeParse(req.params.id);
 
   if (!parsedId.success) {
@@ -107,7 +107,7 @@ ticketsRouter.get("/:id", requireAuth, async (req, res) => {
   res.json({ ...ticket, messages });
 });
 
-ticketsRouter.patch("/:id", requireAuth, async (req, res) => {
+ticketsRouter.patch("/:id", requireAuth, requireRole("admin", "agent"), async (req, res) => {
   const parsedId = idSchema.safeParse(req.params.id);
   const parsed = updateTicketSchema.safeParse(req.body);
 
@@ -154,7 +154,7 @@ ticketsRouter.patch("/:id", requireAuth, async (req, res) => {
   res.json(updated);
 });
 
-ticketsRouter.post("/:id/messages", requireAuth, async (req, res) => {
+ticketsRouter.post("/:id/messages", requireAuth, requireRole("admin", "agent"), async (req, res) => {
   const parsedId = idSchema.safeParse(req.params.id);
   const parsed = createMessageSchema.safeParse(req.body);
 
