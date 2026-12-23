@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { authClient } from "../lib/auth-client";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -11,10 +13,31 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 export function Layout() {
   const { data } = authClient.useSession();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   const handleSignOut = async () => {
-    await authClient.signOut();
-    navigate("/login", { replace: true });
+    setSigningOut(true);
+    setSignOutError(null);
+
+    try {
+      const result = await authClient.signOut();
+
+      if (result.error) {
+        setSignOutError(
+          result.error.message ?? "Could not sign out. Please try again.",
+        );
+        return;
+      }
+
+      queryClient.clear();
+      navigate("/login", { replace: true });
+    } catch {
+      setSignOutError("Could not sign out. Please try again.");
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   return (
@@ -44,13 +67,21 @@ export function Layout() {
               <p className="text-sm font-medium">{data?.user.name}</p>
               <p className="text-xs text-slate-500">{data?.user.role}</p>
             </div>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-            >
-              Sign out
-            </button>
+            <div className="flex flex-col items-end gap-1">
+              <button
+                type="button"
+                onClick={handleSignOut}
+                disabled={signingOut}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+              >
+                {signingOut ? "Signing out…" : "Sign out"}
+              </button>
+              {signOutError ? (
+                <p role="alert" className="text-xs text-rose-700">
+                  {signOutError}
+                </p>
+              ) : null}
+            </div>
           </div>
         </div>
       </header>
