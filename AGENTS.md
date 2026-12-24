@@ -33,18 +33,12 @@
 - Dependencies pinned to exact versions in server/client/shared `package.json` files; unused Prisma packages removed; `bun.lock` updated. `docker-compose.yml` publishes Postgres only on `127.0.0.1:5433`.
 - Response security headers (including `Cache-Control: no-store`) and JSON body-parse error handling are set in `apps/server/src/index.ts`.
 
-## E2E test harness
-- Playwright is pinned at root (`@playwright/test` 1.66.1, Chromium installed) with config in `playwright.config.ts`, `tsconfig.e2e.json`, and `e2e/` (`global-setup.ts`, `support/test-env.ts`). No `*.spec.ts` files exist yet; root `type: "module"` is required for Playwright to load the ESM support files.
-- Test DB is a separate local Postgres database `ticket_management_test` on the same local server as dev (`localhost:5432`), configured in gitignored `apps/server/.env.test` (template: `.env.test.example`). Do not record its credentials here.
-- `test:e2e` starts API on **4100** and Vite client on **5273** with `reuseExistingServer: false`; Vite proxies `/api` via `VITE_API_PROXY_TARGET` and runs with `--strictPort --bypass-lock` so it can run alongside dev Vite on 5173. Test auth URLs are `BETTER_AUTH_URL=http://localhost:4100` and `TRUSTED_ORIGINS=http://localhost:5273`.
-- `e2e/global-setup.ts` runs `apps/server/src/scripts/reset-test-db.ts` (Bun resolved from `BUN_BIN`, process.execPath when already under Bun, else `npm_execpath` set by `bun run`, else `bun` on PATH). Reset guard requires test NODE_ENV, local Postgres, DB name ending `_test`; it resets `public`/`drizzle` schemas, runs migrations, then `seed.ts` (test admin + 3 sample tickets). `test:e2e:db:reset` does the same standalone.
-- Commands: `bun run test:e2e`, `test:e2e:ui`, `test:e2e:db:reset`, `test:e2e:install`. `test:e2e -- --pass-with-no-tests` is a useful zero-spec smoke check that starts/stops both test servers and resets/seeds the test DB. Playwright support helper `e2e/support/test-env.ts` exports `testEnv` and `testAdmin` for future specs; never hardcode test credentials.
-
 ## Recent changes
 - Added admin-only `/users` page (`pages/Users.tsx`, heading only) with `RequireAdmin` guard and admin-only nav links for Agents and Users (commit `a513f44`).
 - Created local dev agent account `agent@example.com` (name `Agent`, role `agent`) via the admin API.
 - Added this `AGENTS.md` as the project memory file; keep it updated with routes, conventions, environment quirks, and notable dev data changes.
 - Added OpenCode subagent `security-reviewer` at `.opencode/agents/security-reviewer.md` (read-only, no edit/shell; reports vulnerabilities by severity with file/line refs). Invoke via `subagent` tool with agent `security-reviewer`.
+- Added OpenCode subagent `e2e-test-writer` at `.opencode/agents/e2e-test-writer.md` (edit limited to `e2e/**`, `playwright.config.ts`, `tsconfig.e2e.json`; shell allowed for typecheck/Playwright; uses isolated test env and reports app bugs instead of changing app code). Its prompt contains the E2E harness and testing instructions moved out of this file. Invoke via `subagent` tool with agent `e2e-test-writer`.
 - Security hardening applied: env/secret validation, rate limiting, Origin/CSRF checks, password policy, self-service + forced first-login password change, minimal `/api/users` projection, assignee validation, security headers, JSON error handling, seed promotion guard, dependency pinning, and ticket change audit trail (`ticket_audit_log` + Activity UI). Local dev admin/agent passwords were rotated (not stored here).
 - Added Playwright E2E harness (Chromium, root `playwright.config.ts`, `e2e/global-setup.ts`, `e2e/support/test-env.ts`, `apps/server/src/scripts/reset-test-db.ts`, `.env.test.example`) with separate local `ticket_management_test` DB, guarded schema reset + migrations + existing `seed.ts` (test admin + 3 sample tickets), test ports API 4100 / client 5273, Vite proxy override, root scripts, and typecheck coverage. No test specs were added. Local ignored `apps/server/.env.test` has generated test-only secret/admin credentials; test DB is populated with the seed.
 - Rate limiting now runs only in production: Better Auth `rateLimit.enabled` is `env.NODE_ENV === "production"`, and the public ticket intake `rateLimit` middleware returns a pass-through handler outside production. Development/test/E2E requests are not limited. Verified by typecheck and runtime probes (dev/test disabled/pass-through; production enabled, ticket limiter returned 429 over its limit); test DB was reset/re-seeded afterward.
@@ -53,4 +47,5 @@
 - New pages: add `pages/<Name>.tsx` exporting a named component, register route in `src/App.tsx`; wrap admin pages with `<RequireAdmin>`.
 - Client API calls use TanStack Query + `apiFetch` from `src/lib/api.ts`; paths aliased with `@/` to `src/`.
 - Shared validation/types live in `packages/shared/src/index.ts`.
-- E2E specs go in `e2e/**/*.spec.ts` and run against the test DB; import test credentials/URLs from `e2e/support/test-env.ts` rather than hardcoding them or using dev credentials.
+- Use the OpenCode `e2e-test-writer` subagent (via the `subagent` tool with agent `e2e-test-writer`) for writing or updating tests in this project. Its prompt holds the Playwright E2E harness and testing instructions.
+
