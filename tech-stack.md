@@ -16,7 +16,8 @@ Full-stack TypeScript on the Bun runtime, organized as a Bun workspace monorepo.
 | Local DB fallback | **PGlite** (`@electric-sql/pglite`) | Embedded Postgres for dev when Docker is unavailable; selected with `DATABASE_DRIVER=pglite` |
 | Validation | **Zod** | Request payloads and filters validated server-side with shared schemas |
 | Auth | **Better Auth** | Email/password, database sessions, role-based access (`admin`, `agent`) |
-| API client | Native `fetch` wrapper with `credentials: "include"` | Vite dev proxy forwards `/api` to Express on port 4000 |
+| API client | Native `fetch` wrapper with `credentials: "include"` | Vite dev proxy forwards `/api` to Express on port 4000 (overridable with `VITE_API_PROXY_TARGET`) |
+| E2E tests | **Playwright** (Chromium) | Root `playwright.config.ts` + `e2e/`; separate local Postgres DB ending in `_test`, test API 4100 / client 5273; no specs yet |
 
 ## UI system: Tailwind CSS v4 + shadcn/ui
 
@@ -84,7 +85,7 @@ Sessions are **stored in the database**, not in stateless JWTs. Every authentica
 - **Role matrix:** public ticket intake (`POST /api/tickets`) and auth/health endpoints are public. Ticket list/detail/update, ticket messages, and `GET /api/users` require `admin` or `agent`. `GET /api/agents` and `POST /api/agents` require `admin`.
 - Client route guards are UX only; every protected API route enforces `requireAuth` + `requireRole` server-side. A missing role never counts as a staff role.
 - Roles are defined once in `packages/shared` (`USER_ROLE`, `USER_ROLE_VALUES`, `userRoleSchema`) and stored in the Postgres `user_role` enum (`admin`, `agent`); the Better Auth admin plugin is configured with `defaultRole: "agent"` and `adminRoles: ["admin"]`.
-- Automated auth tests (Phase 1.8) are not yet implemented; no test runner is configured in this repo.
+- Automated auth tests (Phase 1.8) are not yet implemented. The Playwright E2E harness and separate test database are configured, but no spec files are written yet.
 
 ### Session storage, cookie & client flow
 

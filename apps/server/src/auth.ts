@@ -208,7 +208,9 @@ export const auth = betterAuth({
     maxPasswordLength: 128,
   },
   rateLimit: {
-    enabled: true,
+    // Rate limiting is a production-only safeguard so local development and
+    // test runs are not throttled by the shared test database.
+    enabled: env.NODE_ENV === "production",
     window: 60,
     max: 100,
     storage: "database",

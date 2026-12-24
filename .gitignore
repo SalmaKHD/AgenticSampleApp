@@ -7,3 +7,12 @@ dist
 .DS_Store
 *.tsbuildinfo
 apps/server/.pglite
+apps/server/.pglite-test
+apps/server/.env.test
+
+# Playwright
+playwright-report
+test-results
+blob-report
+playwright/.cache
+e2e/.auth

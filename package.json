@@ -1,6 +1,7 @@
 {
   "name": "ticket-management",
   "private": true,
+  "type": "module",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -8,7 +9,11 @@
   "scripts": {
     "dev": "concurrently -n server,client -c blue,green \"cd apps/server && bun run dev\" \"cd apps/client && bun run dev\"",
     "build": "cd apps/client && bun run build && cd ../server && bun run build",
-    "typecheck": "cd packages/shared && bun run typecheck && cd ../../apps/server && bun run typecheck && cd ../client && bun run typecheck",
+    "typecheck": "cd packages/shared && bun run typecheck && cd ../../apps/server && bun run typecheck && cd ../client && bun run typecheck && cd ../.. && tsc -p tsconfig.e2e.json --noEmit",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:db:reset": "bun apps/server/src/scripts/reset-test-db.ts",
+    "test:e2e:install": "playwright install chromium",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:generate": "cd apps/server && bun run db:generate",
@@ -18,7 +23,10 @@
     "db:studio": "cd apps/server && bun run db:studio"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
     "concurrently": "latest",
+    "dotenv": "18.0.10",
     "typescript": "latest"
   }
 }

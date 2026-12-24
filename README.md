@@ -55,6 +55,10 @@ apps/
       index.css        Tailwind v4 + shadcn default theme tokens (light/dark)
 packages/
   shared/            Zod schemas, enums, status-transition rules, shared types
+e2e/
+  global-setup.ts    Resets, migrates, and seeds the test database before a run
+  support/           Test env loader and Playwright helpers (no specs yet)
+playwright.config.ts Playwright E2E config (Chromium, API 4100, client 5273)
 docker-compose.yml   PostgreSQL (pgvector image) on port 5433
 ```
 
@@ -116,7 +120,11 @@ Sign in with the admin configured by `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD
 | --- | --- |
 | `bun run dev` | Run API (watch mode) and Vite client concurrently |
 | `bun run build` | Typecheck + production build of client, bundle server |
-| `bun run typecheck` | Typecheck shared, server, and client |
+| `bun run typecheck` | Typecheck shared, server, client, and Playwright config/support files |
+| `bun run test:e2e` | Run Playwright specs against the isolated test DB and test ports |
+| `bun run test:e2e:ui` | Open Playwright UI mode |
+| `bun run test:e2e:db:reset` | Create/reset `ticket_management_test`, migrate, and seed admin + sample tickets |
+| `bun run test:e2e:install` | Install the Playwright Chromium browser |
 | `bun run db:generate` | Generate Drizzle migration from schema changes |
 | `bun run db:migrate` | Apply pending migrations (Postgres or PGlite) |
 | `bun run db:seed` | Create admin (idempotent) and seed sample tickets if empty |
@@ -124,6 +132,18 @@ Sign in with the admin configured by `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD
 | `bun run db:studio` | Drizzle Studio (Postgres only) |
 
 Reset local PGlite data: delete `apps/server/.pglite`, then run `bun run db:migrate && bun run db:seed`.
+
+## End-to-end test harness (Playwright)
+
+Playwright is configured for Chromium against a **separate Postgres database** (default name `ticket_management_test` on the same local server as dev). No E2E spec files are written yet; the harness, database reset, and seed are ready for them.
+
+1. Install the browser once: `bun run test:e2e:install`.
+2. Copy `apps/server/.env.test.example` to `apps/server/.env.test` (gitignored). Point `DATABASE_URL` at a local Postgres database whose name ends in `_test`; never reuse the dev database URL. Generate a test-only `BETTER_AUTH_SECRET` and `SEED_ADMIN_PASSWORD`.
+3. Reset and seed the test database manually with `bun run test:e2e:db:reset` (it runs migrations and `seed.ts`, creating the admin and sample tickets).
+
+`bun run test:e2e` starts the API on port **4100** and the Vite client on port **5273** (proxying `/api` to 4100 via `VITE_API_PROXY_TARGET`). Playwright's global setup resets the test DB schemas and seeds it before tests run. Both servers use `reuseExistingServer: false`, so the harness never reuses the dev servers on 4000/5173. The client uses `--bypass-lock` so it can run alongside an already-running Vite dev server on a different port.
+
+`apps/server/src/scripts/reset-test-db.ts` refuses to run unless `NODE_ENV=test`, `DATABASE_DRIVER=postgres`, the host is localhost, and the database name ends in `_test`. Test admin credentials live only in the ignored `.env.test`; future specs can import `testEnv` / `testAdmin` from `e2e/support/test-env.ts`.
 
 ## Authentication & roles
 
@@ -136,14 +156,14 @@ Reset local PGlite data: delete `apps/server/.pglite`, then run `bun run db:migr
   - An admin account is seeded idempotently at deployment by `apps/server/src/scripts/seed-admin.ts` (`bun run db:seed:admin` or as part of `bun run db:seed`): lowercases email, hashes password with `better-auth/crypto` `hashPassword`, and transactionally creates/updates the `user` + `credential` `account`.
   - Admins manage agent accounts from `/agents` (or `POST /api/agents`); created agents receive the `agent` role, `emailVerified: true`, and a hashed password (`createAgent` in `apps/server/src/services/users.ts`, duplicate email → `409`). Passwords must be at least 12 characters with 3 of lowercase/uppercase/numbers/symbols. New agents must change their temporary password on first sign-in (`mustChangePassword`); the flag is enforced server-side (`requireAuth` returns `403 PASSWORD_CHANGE_REQUIRED`), reusing the current password is rejected, other sessions are always revoked on change, and admin password resets set the flag and delete the target user's sessions.
   - `GET /api/agents` and `POST /api/agents` are admin-only; `GET /api/users` (assignee picker) returns only `id`, `name`, and `role` and, like all ticket routes except public intake, requires `admin` or `agent`.
-  - Rate limiting: Better Auth limits sign-in and password-change attempts using database storage (`rate_limit` table); public `POST /api/tickets` is limited per client IP in `ticket_rate_limit` (shared, database-backed). Express `trust proxy` and Better Auth's IP handling use the same optional `TRUSTED_PROXIES` list, and `/api/auth` normalizes `X-Forwarded-For` to Express's resolved client IP so forged headers cannot bypass limits. Failed sign-in attempts are logged with email, IP, user agent, status and code (never passwords). State-changing custom API routes require a trusted `Origin` header. All responses include `Cache-Control: no-store`.
+  - Rate limiting (production only, `NODE_ENV=production`): Better Auth limits sign-in and password-change attempts using database storage (`rate_limit` table); public `POST /api/tickets` is limited per client IP in `ticket_rate_limit` (shared, database-backed). In development and test, both limiters are disabled so local/test runs are not throttled. Express `trust proxy` and Better Auth's IP handling use the same optional `TRUSTED_PROXIES` list, and `/api/auth` normalizes `X-Forwarded-For` to Express's resolved client IP so forged headers cannot bypass limits. Failed sign-in attempts are logged with email, IP, user agent, status and code (never passwords). State-changing custom API routes require a trusted `Origin` header. All responses include `Cache-Control: no-store`.
   - Signed-in users can change their own password at `/change-password`; admin-created agents are required to change their temporary password before accessing other pages. Seed admin password rotation also revokes existing admin sessions.
   - Better Auth admin-plugin impersonation is disabled (`/admin/impersonate-user` returns `403`), and `requireAuth` blocks mutating app API requests on any session with `impersonatedBy` set (`403 IMPERSONATION_WRITE_FORBIDDEN`).
   - Ticket status/category/assignee changes are recorded in `ticket_audit_log` (actor, field, old/new value, timestamp) and returned as `auditLog` on `GET /api/tickets/:id`.
 - Authorization is enforced server-side via `requireAuth` (401 when no session, stores session in `res.locals.session`) and `requireRole(...)` (403 when role is missing/not allowed) in `apps/server/src/middleware/auth.ts`. Client route guards (`RequireAuth`, `RequireAdmin` in `apps/client/src/components/RequireAuth.tsx`) are UX only; the server does not treat a missing role as a staff role.
 - Client sign-in (`pages/Login.tsx`) uses react-hook-form + Zod with `authClient.signIn.email`; sign-out in `Layout.tsx` clears the TanStack Query cache and returns to `/login`.
 - The admin plugin is enabled in Better Auth with `defaultRole: "agent"` and `adminRoles: ["admin"]`; the client registers `adminClient()` for role typing and future admin features.
-- Automated auth tests (Phase 1.8) are not yet in the repo; no test runner is configured yet.
+- Automated auth tests (Phase 1.8) are not yet in the repo. The Playwright E2E harness and isolated test database are configured (see above), but no spec files exist yet.
 
 ### Session behavior
 

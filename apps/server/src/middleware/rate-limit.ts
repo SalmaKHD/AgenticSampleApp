@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { lt, sql } from "drizzle-orm";
 import { db } from "../db";
 import { ticketRateLimit } from "../db/tickets";
+import { env } from "../env";
 
 interface RateLimitOptions {
   windowMs: number;
@@ -13,6 +14,7 @@ interface RateLimitOptions {
 /**
  * Database-backed fixed-window limiter so limits survive restarts and are
  * shared across server instances. Rows are pruned opportunistically.
+ * Only active in production; development and test requests pass through.
  */
 export function rateLimit({
   windowMs,
@@ -20,6 +22,12 @@ export function rateLimit({
   message = "Too many requests. Please try again later.",
   name = "default",
 }: RateLimitOptions) {
+  if (env.NODE_ENV !== "production") {
+    return (_req: Request, _res: Response, next: NextFunction) => {
+      next();
+    };
+  }
+
   let lastSweep = 0;
 
   return async (req: Request, res: Response, next: NextFunction) => {
