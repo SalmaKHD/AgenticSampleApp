@@ -2,12 +2,12 @@ import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  AssigneeSummary,
   Ticket,
   TicketCategory,
   TicketStatus,
   TicketWithMessages,
   UpdateTicketInput,
-  UserSummary,
 } from "@ticket/shared";
 import {
   TICKET_CATEGORIES,
@@ -46,6 +46,26 @@ const categoryItems = [
   })),
 ];
 
+const auditFieldLabels: Record<string, string> = {
+  status: "status",
+  category: "category",
+  assignedToUserId: "assignee",
+};
+
+function formatAuditValue(
+  field: string,
+  value: string | null,
+  users: AssigneeSummary[],
+): string {
+  if (value === null) {
+    return field === "assignedToUserId" ? "Unassigned" : "None";
+  }
+  if (field === "assignedToUserId") {
+    return users.find((user) => user.id === value)?.name ?? value;
+  }
+  return formatLabel(value);
+}
+
 const backLinkClass = cn(
   buttonVariants({ variant: "ghost", size: "sm" }),
   "-ml-2 w-fit",
@@ -64,7 +84,7 @@ export function TicketDetail() {
 
   const usersQuery = useQuery({
     queryKey: ["users"],
-    queryFn: () => apiFetch<UserSummary[]>("/api/users"),
+    queryFn: () => apiFetch<AssigneeSummary[]>("/api/users"),
   });
 
   const updateMutation = useMutation({
@@ -313,6 +333,57 @@ export function TicketDetail() {
               {messageMutation.isPending ? "Sending…" : "Send reply"}
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Activity
+          </CardTitle>
+        </CardHeader>
+
+        <CardContent>
+          {ticket.auditLog.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No changes recorded yet.
+            </p>
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {ticket.auditLog.map((entry) => {
+                const oldValue = formatAuditValue(
+                  entry.field,
+                  entry.oldValue,
+                  usersQuery.data ?? [],
+                );
+                const newValue = formatAuditValue(
+                  entry.field,
+                  entry.newValue,
+                  usersQuery.data ?? [],
+                );
+
+                return (
+                  <li
+                    key={entry.id}
+                    className="flex flex-wrap items-baseline justify-between gap-2"
+                  >
+                    <span>
+                      <span className="font-medium">{entry.actorName}</span>{" "}
+                      changed{" "}
+                      <span className="font-medium">
+                        {auditFieldLabels[entry.field] ?? entry.field}
+                      </span>{" "}
+                      from <span className="font-medium">{oldValue}</span> to{" "}
+                      <span className="font-medium">{newValue}</span>
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {formatDate(entry.createdAt)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </CardContent>
       </Card>
     </div>

@@ -22,6 +22,20 @@
       "when": 1798054971359,
       "tag": "0002_amusing_star_brand",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798138774087,
+      "tag": "0003_security_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798139828453,
+      "tag": "0004_rate_limit_storage",
+      "breakpoints": true
     }
   ]
 }

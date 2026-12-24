@@ -159,12 +159,16 @@ export function Agents() {
                   id="agent-password"
                   type="password"
                   required
-                  minLength={8}
+                  minLength={12}
                   value={form.password}
                   onChange={(event) =>
                     setForm({ ...form, password: event.target.value })
                   }
                 />
+                <p className="text-xs text-muted-foreground">
+                  At least 12 characters with 3 of: lowercase, uppercase,
+                  numbers, symbols. The agent must change it on first sign-in.
+                </p>
               </div>
 
               {createMutation.isError ? (

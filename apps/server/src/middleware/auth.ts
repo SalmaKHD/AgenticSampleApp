@@ -18,6 +18,31 @@ export async function requireAuth(
       return;
     }
 
+    if (
+      (session.user as { mustChangePassword?: boolean }).mustChangePassword ===
+      true
+    ) {
+      res.status(403).json({
+        error: "Password change required",
+        code: "PASSWORD_CHANGE_REQUIRED",
+      });
+      return;
+    }
+
+    const impersonatedBy = (
+      session.session as { impersonatedBy?: string | null }
+    ).impersonatedBy;
+    if (
+      impersonatedBy &&
+      !["GET", "HEAD", "OPTIONS"].includes(req.method.toUpperCase())
+    ) {
+      res.status(403).json({
+        error: "Impersonation sessions cannot perform write actions",
+        code: "IMPERSONATION_WRITE_FORBIDDEN",
+      });
+      return;
+    }
+
     res.locals.session = session;
     next();
   } catch (error) {

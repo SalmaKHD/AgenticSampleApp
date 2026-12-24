@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { closeDb, db } from "../db";
 import { ticketMessages, tickets } from "../db/tickets";
-import { env } from "../env";
+import { seedEnv } from "../seed-env";
 import { seedAdmin } from "./seed-admin";
 
 async function seedSampleTickets(adminId: string) {
@@ -78,7 +78,7 @@ async function seedSampleTickets(adminId: string) {
         direction: "outbound",
         body: sample.reply,
         authorUserId: adminId,
-        authorName: env.SEED_ADMIN_NAME,
+        authorName: seedEnv.SEED_ADMIN_NAME,
       },
     ]);
   }

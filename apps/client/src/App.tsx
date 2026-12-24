@@ -5,6 +5,7 @@ import { Dashboard } from "./pages/Dashboard";
 import { Login } from "./pages/Login";
 import { TicketDetail } from "./pages/TicketDetail";
 import { Agents } from "./pages/Agents";
+import { ChangePassword } from "./pages/ChangePassword";
 import { Users } from "./pages/Users";
 import { SubmitTicket } from "./pages/SubmitTicket";
 
@@ -23,6 +24,7 @@ export default function App() {
       >
         <Route index element={<Dashboard />} />
         <Route path="/tickets/:id" element={<TicketDetail />} />
+        <Route path="/change-password" element={<ChangePassword />} />
         <Route
           path="/agents"
           element={

@@ -2,13 +2,13 @@ import { and, eq } from "drizzle-orm";
 import { USER_ROLE } from "@ticket/shared";
 import { hashPassword } from "better-auth/crypto";
 import { closeDb, db } from "../db";
-import { account, user } from "../db/auth-schema";
-import { env } from "../env";
+import { account, session, user } from "../db/auth-schema";
+import { seedEnv } from "../seed-env";
 
 export async function seedAdmin() {
-  const email = env.SEED_ADMIN_EMAIL.trim().toLowerCase();
+  const email = seedEnv.SEED_ADMIN_EMAIL.trim().toLowerCase();
   const now = new Date();
-  const passwordHash = await hashPassword(env.SEED_ADMIN_PASSWORD);
+  const passwordHash = await hashPassword(seedEnv.SEED_ADMIN_PASSWORD);
 
   const [existing] = await db
     .select()
@@ -17,13 +17,21 @@ export async function seedAdmin() {
     .limit(1);
 
   if (existing) {
+    if (existing.role !== USER_ROLE.ADMIN) {
+      throw new Error(
+        `Refusing to promote existing account ${email} (current role: ${existing.role}) to admin. ` +
+          "Resolve the account manually or choose a different SEED_ADMIN_EMAIL.",
+      );
+    }
+
     await db.transaction(async (tx) => {
       await tx
         .update(user)
         .set({
-          name: env.SEED_ADMIN_NAME,
+          name: seedEnv.SEED_ADMIN_NAME,
           emailVerified: true,
           role: USER_ROLE.ADMIN,
+          mustChangePassword: false,
           updatedAt: now,
         })
         .where(eq(user.id, existing.id));
@@ -55,6 +63,9 @@ export async function seedAdmin() {
           updatedAt: now,
         });
       }
+
+      // Rotating a seeded admin credential invalidates all existing sessions.
+      await tx.delete(session).where(eq(session.userId, existing.id));
     });
 
     console.log(`Ensured admin ${email}`);
@@ -66,10 +77,11 @@ export async function seedAdmin() {
   await db.transaction(async (tx) => {
     await tx.insert(user).values({
       id,
-      name: env.SEED_ADMIN_NAME,
+      name: seedEnv.SEED_ADMIN_NAME,
       email,
       emailVerified: true,
       role: USER_ROLE.ADMIN,
+      mustChangePassword: false,
       createdAt: now,
       updatedAt: now,
     });

@@ -11,20 +11,28 @@ import {
   USER_ROLE,
 } from "@ticket/shared";
 import { db } from "../db";
-import { ticketMessages, tickets } from "../db/tickets";
+import { ticketAuditLog, ticketMessages, tickets } from "../db/tickets";
 import { requireAuth, requireRole } from "../middleware/auth";
+import { rateLimit } from "../middleware/rate-limit";
+import { findAssignableUserById } from "../services/users";
 
 export const ticketsRouter = Router();
+
+const publicIntakeLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 20,
+  message: "Too many tickets submitted. Please try again later.",
+});
 
 const listQuerySchema = z.object({
   status: ticketStatusSchema.optional(),
   category: ticketCategorySchema.optional(),
-  assignedToUserId: z.string().min(1).optional(),
+  assignedToUserId: z.uuid().optional(),
 });
 
 const idSchema = z.uuid();
 
-ticketsRouter.post("/", async (req, res) => {
+ticketsRouter.post("/", publicIntakeLimiter, async (req, res) => {
   const parsed = createTicketSchema.safeParse(req.body);
 
   if (!parsed.success) {
@@ -105,7 +113,13 @@ ticketsRouter.get("/:id", requireAuth, requireRole(USER_ROLE.ADMIN, USER_ROLE.AG
     .where(eq(ticketMessages.ticketId, ticket.id))
     .orderBy(asc(ticketMessages.createdAt));
 
-  res.json({ ...ticket, messages });
+  const auditLog = await db
+    .select()
+    .from(ticketAuditLog)
+    .where(eq(ticketAuditLog.ticketId, ticket.id))
+    .orderBy(asc(ticketAuditLog.createdAt));
+
+  res.json({ ...ticket, messages, auditLog });
 });
 
 ticketsRouter.patch("/:id", requireAuth, requireRole(USER_ROLE.ADMIN, USER_ROLE.AGENT), async (req, res) => {
@@ -142,15 +156,75 @@ ticketsRouter.patch("/:id", requireAuth, requireRole(USER_ROLE.ADMIN, USER_ROLE.
     return;
   }
 
-  const [updated] = await db
-    .update(tickets)
-    .set({
-      ...rest,
-      ...(status ? { status } : {}),
-      updatedAt: new Date(),
-    })
-    .where(eq(tickets.id, existing.id))
-    .returning();
+  if (rest.assignedToUserId) {
+    const assignee = await findAssignableUserById(rest.assignedToUserId);
+    if (!assignee) {
+      res.status(400).json({ error: "Assignee not found" });
+      return;
+    }
+  }
+
+  const session = res.locals.session as {
+    user: { id: string; name: string };
+  };
+
+  const now = new Date();
+  const changes: Array<{
+    field: string;
+    oldValue: string | null;
+    newValue: string | null;
+  }> = [];
+
+  if (status !== undefined && status !== existing.status) {
+    changes.push({ field: "status", oldValue: existing.status, newValue: status });
+  }
+
+  if (rest.category !== undefined && rest.category !== existing.category) {
+    changes.push({
+      field: "category",
+      oldValue: existing.category,
+      newValue: rest.category,
+    });
+  }
+
+  if (
+    rest.assignedToUserId !== undefined &&
+    rest.assignedToUserId !== existing.assignedToUserId
+  ) {
+    changes.push({
+      field: "assignedToUserId",
+      oldValue: existing.assignedToUserId,
+      newValue: rest.assignedToUserId,
+    });
+  }
+
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(tickets)
+      .set({
+        ...rest,
+        ...(status ? { status } : {}),
+        updatedAt: now,
+      })
+      .where(eq(tickets.id, existing.id))
+      .returning();
+
+    if (row && changes.length > 0) {
+      await tx.insert(ticketAuditLog).values(
+        changes.map((change) => ({
+          ticketId: existing.id,
+          actorUserId: session.user.id,
+          actorName: session.user.name,
+          field: change.field,
+          oldValue: change.oldValue,
+          newValue: change.newValue,
+          createdAt: now,
+        })),
+      );
+    }
+
+    return row;
+  });
 
   res.json(updated);
 });

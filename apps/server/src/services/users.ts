@@ -1,5 +1,5 @@
-import { and, eq } from "drizzle-orm";
-import { USER_ROLE } from "@ticket/shared";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { USER_ROLE, USER_ROLE_VALUES } from "@ticket/shared";
 import { hashPassword } from "better-auth/crypto";
 import { db } from "../db";
 import { account, user } from "../db/auth-schema";
@@ -26,7 +26,41 @@ export async function listAgents() {
       role: user.role,
     })
     .from(user)
+    .where(eq(user.role, USER_ROLE.AGENT))
     .orderBy(user.name);
+}
+
+export async function listAssignees() {
+  return db
+    .select({
+      id: user.id,
+      name: user.name,
+      role: user.role,
+    })
+    .from(user)
+    .where(
+      and(
+        inArray(user.role, [...USER_ROLE_VALUES]),
+        or(eq(user.banned, false), isNull(user.banned)),
+      ),
+    )
+    .orderBy(user.name);
+}
+
+export async function findAssignableUserById(id: string) {
+  const [found] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(
+      and(
+        eq(user.id, id),
+        inArray(user.role, [...USER_ROLE_VALUES]),
+        or(eq(user.banned, false), isNull(user.banned)),
+      ),
+    )
+    .limit(1);
+
+  return found ?? null;
 }
 
 export async function createAgent(input: CreateAgentInput) {
@@ -51,6 +85,7 @@ export async function createAgent(input: CreateAgentInput) {
       email: input.email.toLowerCase(),
       emailVerified: true,
       role: USER_ROLE.AGENT,
+      mustChangePassword: true,
       createdAt: now,
       updatedAt: now,
     });

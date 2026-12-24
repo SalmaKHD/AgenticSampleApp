@@ -1,6 +1,8 @@
 import { relations } from "drizzle-orm";
 import {
+  bigint,
   index,
+  integer,
   pgEnum,
   pgTable,
   text,
@@ -74,12 +76,51 @@ export const ticketMessages = pgTable(
   (table) => [index("ticket_messages_ticket_id_idx").on(table.ticketId)],
 );
 
+export const ticketAuditLog = pgTable(
+  "ticket_audit_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ticketId: uuid("ticket_id")
+      .notNull()
+      .references(() => tickets.id, { onDelete: "cascade" }),
+    actorUserId: text("actor_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    actorName: text("actor_name").notNull(),
+    field: text("field").notNull(),
+    oldValue: text("old_value"),
+    newValue: text("new_value"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("ticket_audit_log_ticket_id_idx").on(table.ticketId)],
+);
+
+export const ticketRateLimit = pgTable("ticket_rate_limit", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
+
 export const ticketsRelations = relations(tickets, ({ one, many }) => ({
   assignedTo: one(user, {
     fields: [tickets.assignedToUserId],
     references: [user.id],
   }),
   messages: many(ticketMessages),
+  auditLog: many(ticketAuditLog),
+}));
+
+export const ticketAuditLogRelations = relations(ticketAuditLog, ({ one }) => ({
+  ticket: one(tickets, {
+    fields: [ticketAuditLog.ticketId],
+    references: [tickets.id],
+  }),
+  actor: one(user, {
+    fields: [ticketAuditLog.actorUserId],
+    references: [user.id],
+  }),
 }));
 
 export const ticketMessagesRelations = relations(ticketMessages, ({ one }) => ({

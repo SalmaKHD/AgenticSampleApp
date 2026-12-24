@@ -61,6 +61,9 @@ export function Layout() {
             <NavLink to="/submit" className={navLinkClass}>
               New ticket
             </NavLink>
+            <NavLink to="/change-password" className={navLinkClass}>
+              Change password
+            </NavLink>
             {data?.user.role === "admin" ? (
               <>
                 <NavLink to="/agents" className={navLinkClass}>

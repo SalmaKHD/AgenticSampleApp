@@ -1,12 +1,14 @@
 import { relations } from "drizzle-orm";
 import { USER_ROLE, USER_ROLE_VALUES } from "@ticket/shared";
 import {
+  bigint,
+  boolean,
+  index,
+  integer,
   pgEnum,
   pgTable,
   text,
   timestamp,
-  boolean,
-  index,
 } from "drizzle-orm/pg-core";
 
 export const userRoleEnum = pgEnum("user_role", USER_ROLE_VALUES);
@@ -23,6 +25,7 @@ export const user = pgTable("user", {
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
   role: userRoleEnum("role").default(USER_ROLE.AGENT).notNull(),
+  mustChangePassword: boolean("must_change_password").default(false).notNull(),
   banned: boolean("banned").default(false),
   banReason: text("ban_reason"),
   banExpires: timestamp("ban_expires"),
@@ -87,6 +90,13 @@ export const verification = pgTable(
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)],
 );
+
+export const rateLimit = pgTable("rate_limit", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
 
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
