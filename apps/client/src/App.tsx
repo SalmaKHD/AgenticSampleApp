@@ -5,6 +5,7 @@ import { Dashboard } from "./pages/Dashboard";
 import { Login } from "./pages/Login";
 import { TicketDetail } from "./pages/TicketDetail";
 import { Agents } from "./pages/Agents";
+import { Users } from "./pages/Users";
 import { SubmitTicket } from "./pages/SubmitTicket";
 
 export default function App() {
@@ -27,6 +28,14 @@ export default function App() {
           element={
             <RequireAdmin>
               <Agents />
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="/users"
+          element={
+            <RequireAdmin>
+              <Users />
             </RequireAdmin>
           }
         />

@@ -62,9 +62,14 @@ export function Layout() {
               New ticket
             </NavLink>
             {data?.user.role === "admin" ? (
-              <NavLink to="/agents" className={navLinkClass}>
-                Agents
-              </NavLink>
+              <>
+                <NavLink to="/agents" className={navLinkClass}>
+                  Agents
+                </NavLink>
+                <NavLink to="/users" className={navLinkClass}>
+                  Users
+                </NavLink>
+              </>
             ) : null}
           </nav>
 
