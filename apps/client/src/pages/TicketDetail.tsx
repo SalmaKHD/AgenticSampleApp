@@ -13,9 +13,43 @@ import {
   TICKET_CATEGORIES,
   TICKET_STATUS_TRANSITIONS,
 } from "@ticket/shared";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import { apiFetch } from "../lib/api";
 import { formatDate, formatLabel } from "../lib/format";
 import { CategoryBadge, StatusBadge } from "../components/Badges";
+
+const categoryItems = [
+  { value: "uncategorized", label: "Uncategorized" },
+  ...TICKET_CATEGORIES.map((option) => ({
+    value: option,
+    label: formatLabel(option),
+  })),
+];
+
+const backLinkClass = cn(
+  buttonVariants({ variant: "ghost", size: "sm" }),
+  "-ml-2 w-fit",
+);
 
 export function TicketDetail() {
   const { id } = useParams<{ id: string }>();
@@ -59,18 +93,24 @@ export function TicketDetail() {
   });
 
   if (ticketQuery.isPending) {
-    return <p className="text-sm text-slate-500">Loading ticket…</p>;
+    return (
+      <div className="space-y-4" aria-busy="true" aria-label="Loading ticket">
+        <Skeleton className="h-8 w-40" />
+        <Skeleton className="h-56 w-full" />
+        <Skeleton className="h-72 w-full" />
+      </div>
+    );
   }
 
   if (ticketQuery.isError) {
     return (
       <div className="space-y-4">
-        <Link to="/" className="text-sm text-slate-600 underline">
+        <Link to="/" className={backLinkClass}>
           Back to tickets
         </Link>
-        <p className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          {ticketQuery.error.message}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{ticketQuery.error.message}</AlertDescription>
+        </Alert>
       </div>
     );
   }
@@ -79,6 +119,17 @@ export function TicketDetail() {
   const statusOptions: TicketStatus[] = [
     ticket.status,
     ...TICKET_STATUS_TRANSITIONS[ticket.status],
+  ];
+  const statusItems = statusOptions.map((option) => ({
+    value: option,
+    label: formatLabel(option),
+  }));
+  const assigneeItems = [
+    { value: "unassigned", label: "Unassigned" },
+    ...(usersQuery.data ?? []).map((user) => ({
+      value: user.id,
+      label: `${user.name} (${user.role})`,
+    })),
   ];
 
   const handleReply = (event: FormEvent) => {
@@ -89,152 +140,181 @@ export function TicketDetail() {
 
   return (
     <div className="space-y-6">
-      <Link to="/" className="text-sm text-slate-600 underline">
+      <Link to="/" className={backLinkClass}>
         Back to tickets
       </Link>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">
-              {ticket.subject}
-            </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              {ticket.customerName} · {ticket.customerEmail}
-            </p>
-            <p className="text-xs text-slate-400">
-              Created {formatDate(ticket.createdAt)}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <StatusBadge status={ticket.status} />
-            <CategoryBadge category={ticket.category} />
-          </div>
-        </div>
-
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
-          <label className="text-sm">
-            <span className="font-medium text-slate-700">Status</span>
-            <select
-              value={ticket.status}
-              disabled={updateMutation.isPending}
-              onChange={(event) =>
-                updateMutation.mutate({
-                  status: event.target.value as TicketStatus,
-                })
-              }
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-            >
-              {statusOptions.map((option) => (
-                <option key={option} value={option}>
-                  {formatLabel(option)}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="text-sm">
-            <span className="font-medium text-slate-700">Category</span>
-            <select
-              value={ticket.category ?? ""}
-              disabled={updateMutation.isPending}
-              onChange={(event) =>
-                updateMutation.mutate({
-                  category:
-                    event.target.value === ""
-                      ? null
-                      : (event.target.value as TicketCategory),
-                })
-              }
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-            >
-              <option value="">Uncategorized</option>
-              {TICKET_CATEGORIES.map((option) => (
-                <option key={option} value={option}>
-                  {formatLabel(option)}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="text-sm">
-            <span className="font-medium text-slate-700">Assigned to</span>
-            <select
-              value={ticket.assignedToUserId ?? ""}
-              disabled={updateMutation.isPending || usersQuery.isPending}
-              onChange={(event) =>
-                updateMutation.mutate({
-                  assignedToUserId: event.target.value || null,
-                })
-              }
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-            >
-              <option value="">Unassigned</option>
-              {(usersQuery.data ?? []).map((user) => (
-                <option key={user.id} value={user.id}>
-                  {user.name} ({user.role})
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        {updateMutation.isError ? (
-          <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
-            {updateMutation.error.message}
-          </p>
-        ) : null}
-      </div>
-
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-          Conversation
-        </h2>
-
-        <div className="mt-4 space-y-3">
-          {ticket.messages.map((message) => (
-            <div
-              key={message.id}
-              className={
-                message.direction === "outbound"
-                  ? "ml-auto max-w-[80%] rounded-xl bg-slate-900 px-4 py-3 text-sm text-white"
-                  : "mr-auto max-w-[80%] rounded-xl bg-slate-100 px-4 py-3 text-sm"
-              }
-            >
-              <p className="text-xs opacity-70">
-                {message.authorName ?? "Unknown"} ·{" "}
-                {formatDate(message.createdAt)}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <CardTitle className="text-2xl font-semibold tracking-tight">
+                {ticket.subject}
+              </CardTitle>
+              <CardDescription className="mt-1">
+                {ticket.customerName} · {ticket.customerEmail}
+              </CardDescription>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Created {formatDate(ticket.createdAt)}
               </p>
-              <p className="mt-1 whitespace-pre-wrap">{message.body}</p>
             </div>
-          ))}
-        </div>
 
-        <form onSubmit={handleReply} className="mt-6 space-y-3">
-          <textarea
-            value={reply}
-            onChange={(event) => setReply(event.target.value)}
-            rows={4}
-            placeholder="Write a reply to the customer…"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
-          />
+            <div className="flex items-center gap-2">
+              <StatusBadge status={ticket.status} />
+              <CategoryBadge category={ticket.category} />
+            </div>
+          </div>
+        </CardHeader>
 
-          {messageMutation.isError ? (
-            <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {messageMutation.error.message}
-            </p>
+        <CardContent className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-2">
+              <Label htmlFor="ticket-status" className="text-muted-foreground">
+                Status
+              </Label>
+              <Select
+                items={statusItems}
+                value={ticket.status}
+                disabled={updateMutation.isPending}
+                onValueChange={(value) =>
+                  updateMutation.mutate({ status: value as TicketStatus })
+                }
+              >
+                <SelectTrigger id="ticket-status" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {statusItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="ticket-category" className="text-muted-foreground">
+                Category
+              </Label>
+              <Select
+                items={categoryItems}
+                value={ticket.category ?? "uncategorized"}
+                disabled={updateMutation.isPending}
+                onValueChange={(value) =>
+                  updateMutation.mutate({
+                    category:
+                      value === "uncategorized"
+                        ? null
+                        : (value as TicketCategory),
+                  })
+                }
+              >
+                <SelectTrigger id="ticket-category" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {categoryItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="ticket-assignee" className="text-muted-foreground">
+                Assigned to
+              </Label>
+              <Select
+                items={assigneeItems}
+                value={ticket.assignedToUserId ?? "unassigned"}
+                disabled={updateMutation.isPending || usersQuery.isPending}
+                onValueChange={(value) =>
+                  updateMutation.mutate({
+                    assignedToUserId: value === "unassigned" ? null : value,
+                  })
+                }
+              >
+                <SelectTrigger id="ticket-assignee" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {assigneeItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {updateMutation.isError ? (
+            <Alert variant="destructive">
+              <AlertDescription>{updateMutation.error.message}</AlertDescription>
+            </Alert>
           ) : null}
+        </CardContent>
+      </Card>
 
-          <button
-            type="submit"
-            disabled={messageMutation.isPending || !reply.trim()}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-60"
-          >
-            {messageMutation.isPending ? "Sending…" : "Send reply"}
-          </button>
-        </form>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Conversation
+          </CardTitle>
+        </CardHeader>
+
+        <CardContent>
+          <div className="space-y-3">
+            {ticket.messages.map((message) => (
+              <div
+                key={message.id}
+                className={
+                  message.direction === "outbound"
+                    ? "ml-auto max-w-[80%] rounded-xl bg-primary px-4 py-3 text-sm text-primary-foreground"
+                    : "mr-auto max-w-[80%] rounded-xl bg-muted px-4 py-3 text-sm text-foreground"
+                }
+              >
+                <p className="text-xs opacity-70">
+                  {message.authorName ?? "Unknown"} ·{" "}
+                  {formatDate(message.createdAt)}
+                </p>
+                <p className="mt-1 whitespace-pre-wrap">{message.body}</p>
+              </div>
+            ))}
+          </div>
+
+          <Separator className="my-6" />
+
+          <form onSubmit={handleReply} className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="reply">Reply</Label>
+              <Textarea
+                id="reply"
+                value={reply}
+                onChange={(event) => setReply(event.target.value)}
+                rows={4}
+                placeholder="Write a reply to the customer…"
+              />
+            </div>
+
+            {messageMutation.isError ? (
+              <Alert variant="destructive">
+                <AlertDescription>{messageMutation.error.message}</AlertDescription>
+              </Alert>
+            ) : null}
+
+            <Button
+              type="submit"
+              disabled={messageMutation.isPending || !reply.trim()}
+            >
+              {messageMutation.isPending ? "Sending…" : "Send reply"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }

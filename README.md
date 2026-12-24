@@ -19,7 +19,8 @@ See [`problem.md`](./problem.md) for the product scope and [`tech-stack.md`](./t
 | --- | --- |
 | Runtime / package manager | Bun (workspaces) |
 | API | Express 5 + TypeScript |
-| Frontend | React 19 + Vite 8 + TypeScript + Tailwind CSS v4 |
+| Frontend | React 19 + Vite 8 + TypeScript + Tailwind CSS v4 + shadcn/ui |
+| UI | shadcn/ui (default `base-nova` preset, Base UI, neutral theme variables, Geist font, lucide icons) |
 | Data fetching | TanStack Query |
 | Database | PostgreSQL + Drizzle ORM (embedded PGlite fallback for local dev) |
 | Auth | Better Auth (email/password, database sessions, `admin` / `agent` roles) |
@@ -45,10 +46,13 @@ apps/
       scripts/           migrate.ts, seed.ts
     drizzle/           generated SQL migrations
   client/            React SPA (Vite)
+    components.json  shadcn/ui configuration (base-nova, neutral, CSS variables)
     src/
       pages/           Login, Dashboard, TicketDetail, Agents, SubmitTicket
       components/      Layout, route guards, badges
-      lib/             api client, auth client, formatting helpers
+      components/ui/   shadcn/ui components (add with `bunx shadcn@latest add <name>`)
+      lib/             api client, auth client, formatting helpers, `utils.ts` (`cn`)
+      index.css        Tailwind v4 + shadcn default theme tokens (light/dark)
 packages/
   shared/            Zod schemas, enums, status-transition rules, shared types
 docker-compose.yml   PostgreSQL (pgvector image) on port 5433
@@ -123,21 +127,27 @@ Reset local PGlite data: delete `apps/server/.pglite`, then run `bun run db:migr
 
 ## Authentication & roles
 
-- Better Auth is configured in `apps/server/src/auth.ts` with the Drizzle adapter. **Sessions are stored in the database** (`session` table) and the cookie holds only the signed session token. Signing out or deleting a session row revokes access immediately.
-- The `session` table is defined in `apps/server/src/db/auth-schema.ts` and was generated with the Better Auth CLI.
+- Better Auth is configured in `apps/server/src/auth.ts` with `appName: "Ticket Management"`, the Drizzle adapter, `baseURL` / `trustedOrigins` from env, email + password, and the admin plugin. **Sessions are stored in the database** (`session` table) and the cookie holds only the signed session token.
+- Auth env vars (validated by `apps/server/src/env.ts`): `BETTER_AUTH_SECRET` (min 32 chars), `BETTER_AUTH_URL` (default `http://localhost:4000`), `TRUSTED_ORIGINS` (comma-separated, default `http://localhost:5173`), `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (min 8), `SEED_ADMIN_NAME` (default `Admin`).
+- Better Auth is mounted at `/api/auth/*splat` **before** `express.json()`; CORS allows `TRUSTED_ORIGINS` with `credentials: true`. The client (`apps/client/src/lib/auth-client.ts`) uses `createAuthClient` from `better-auth/react` with `adminClient()`, and `VITE_API_URL` when set (otherwise same-origin via the Vite `/api` proxy).
+- The `session` table is defined in `apps/server/src/db/auth-schema.ts` (generated with the Better Auth CLI), alongside `user`, `account`, and `verification`.
 - Public sign-up is disabled (`emailAndPassword.disableSignUp: true`), so `POST /api/auth/sign-up/email` is blocked.
-- Roles: `admin` and `agent`.
-  - An admin account is seeded at deployment.
-  - Admins manage agent accounts from `/agents` (or `POST /api/agents`); created agents receive the `agent` role.
-  - Agents can work tickets and list users for assignment, but cannot create or list agent accounts.
-- Authorization is enforced server-side via `requireAuth` / `requireRole` middleware. Client route guards are UX only; the server does not treat a missing role as a staff role.
+- Roles: `admin` and `agent` (shared `USER_ROLE` constants in `packages/shared`, Postgres `user_role` enum, default `agent`).
+  - An admin account is seeded idempotently at deployment by `apps/server/src/scripts/seed-admin.ts` (`bun run db:seed:admin` or as part of `bun run db:seed`): lowercases email, hashes password with `better-auth/crypto` `hashPassword`, and transactionally creates/updates the `user` + `credential` `account`.
+  - Admins manage agent accounts from `/agents` (or `POST /api/agents`); created agents receive the `agent` role, `emailVerified: true`, and a hashed password (`createAgent` in `apps/server/src/services/users.ts`, duplicate email → `409`).
+  - `GET /api/agents` and `POST /api/agents` are admin-only; `GET /api/users` (assignee picker) and all ticket routes except public intake require `admin` or `agent`.
+- Authorization is enforced server-side via `requireAuth` (401 when no session, stores session in `res.locals.session`) and `requireRole(...)` (403 when role is missing/not allowed) in `apps/server/src/middleware/auth.ts`. Client route guards (`RequireAuth`, `RequireAdmin` in `apps/client/src/components/RequireAuth.tsx`) are UX only; the server does not treat a missing role as a staff role.
+- Client sign-in (`pages/Login.tsx`) uses react-hook-form + Zod with `authClient.signIn.email`; sign-out in `Layout.tsx` clears the TanStack Query cache and returns to `/login`.
 - The admin plugin is enabled in Better Auth with `defaultRole: "agent"` and `adminRoles: ["admin"]`; the client registers `adminClient()` for role typing and future admin features.
+- Automated auth tests (Phase 1.8) are not yet in the repo; no test runner is configured yet.
 
 ### Session behavior
 
-- Cookie: `better-auth.session_token`, `HttpOnly`, `SameSite=Lax`, `Path=/`, 7-day expiry (set `Secure` automatically in production).
+- Better Auth defaults: 7-day session lifetime (`expiresIn`), rolling refresh every 1 day (`updateAge`).
+- Cookie: `better-auth.session_token` (with `__Secure-` prefix when secure cookies are active), `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` in production.
 - Every authenticated request calls `auth.api.getSession({ headers: fromNodeHeaders(req.headers) })` on the server.
-- In this repo `session` rows can be inspected in Postgres; deleting a row logs that session out on its next request.
+- Signing out or deleting a `session` row revokes access immediately on the next request (no token blocklist).
+- See [`tech-stack.md`](./tech-stack.md) for the detailed auth implementation map, role matrix, and invariants.
 
 ## API overview
 

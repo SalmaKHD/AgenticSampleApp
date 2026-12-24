@@ -2,7 +2,7 @@
 
 Build order: foundations → auth → tickets → AI classification → knowledge base / RAG → review & escalation workflow → hardening → evaluation & deploy. Each phase ends with a deliverable and exit criteria so work can stop or reorder safely.
 
-> **Progress:** Phases 0, 1, and 2 are implemented in the current Bun + Express + React project (see `README.md`). Verified by build, typecheck, and HTTP smoke tests; committed automated tests are still to be added. Phase 5 is partially anticipated: outbound reply messages are recorded on tickets and the reply UI works, but AI drafts, approval states, escalation queue, and audit trail are not built yet. Phase 3/4 (AI) have not started.
+> **Progress:** Phases 0, 1, and 2 are implemented in the current Bun + Express + React project (see `README.md`). Auth is live: Better Auth database sessions (email/password, public sign-up disabled), `admin`/`agent` roles enforced by `requireAuth`/`requireRole`, idempotent admin seed, admin-managed agent accounts, and client login/guards. shadcn/ui is installed in `apps/client` with the default `base-nova` theme and all client screens use it. Verified by build, typecheck, and HTTP smoke tests; committed automated tests (including Phase 1.8 auth tests) are still to be added. Phase 5 is partially anticipated: outbound reply messages are recorded on tickets and the reply UI works, but AI drafts, approval states, escalation queue, and audit trail are not built yet. Phase 3/4 (AI) have not started.
 
 ## Assumptions (flag if wrong)
 

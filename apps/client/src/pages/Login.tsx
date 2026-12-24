@@ -2,6 +2,20 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { authClient } from "../lib/auth-client";
 
 const loginSchema = z.object({
@@ -30,7 +44,21 @@ export function Login() {
   });
 
   if (isPending) {
-    return <p className="p-8 text-sm text-slate-500">Loading…</p>;
+    return (
+      <div className="flex min-h-screen items-center justify-center px-6">
+        <div
+          className="w-full max-w-sm space-y-4"
+          aria-busy="true"
+          aria-label="Loading"
+        >
+          <Skeleton className="h-6 w-24" />
+          <Skeleton className="h-4 w-56" />
+          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-8 w-full" />
+        </div>
+      </div>
+    );
   }
 
   if (data) {
@@ -62,85 +90,85 @@ export function Login() {
 
   return (
     <div className="flex min-h-screen items-center justify-center px-6">
-      <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-        <h1 className="text-xl font-semibold">Sign in</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Agent access to the ticket dashboard.
-        </p>
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <CardTitle className="text-xl">Sign in</CardTitle>
+          <CardDescription>Agent access to the ticket dashboard.</CardDescription>
+        </CardHeader>
 
-        <form
-          onSubmit={handleSubmit(onSubmit)}
-          noValidate
-          className="mt-6 space-y-4"
-        >
-          <label className="block">
-            <span className="text-sm font-medium">Email</span>
-            <input
-              type="email"
-              autoComplete="email"
-              aria-invalid={errors.email ? true : undefined}
-              aria-describedby={errors.email ? "email-error" : undefined}
-              {...register("email")}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none aria-[invalid=true]:border-rose-500"
-            />
-            {errors.email ? (
-              <p
-                id="email-error"
-                role="alert"
-                className="mt-1 text-xs text-rose-700"
-              >
-                {errors.email.message}
-              </p>
-            ) : null}
-          </label>
-
-          <label className="block">
-            <span className="text-sm font-medium">Password</span>
-            <input
-              type="password"
-              autoComplete="current-password"
-              aria-invalid={errors.password ? true : undefined}
-              aria-describedby={errors.password ? "password-error" : undefined}
-              {...register("password")}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none aria-[invalid=true]:border-rose-500"
-            />
-            {errors.password ? (
-              <p
-                id="password-error"
-                role="alert"
-                className="mt-1 text-xs text-rose-700"
-              >
-                {errors.password.message}
-              </p>
-            ) : null}
-          </label>
-
-          {errors.root?.server ? (
-            <p
-              role="alert"
-              className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700"
-            >
-              {errors.root.server.message}
-            </p>
-          ) : null}
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-60"
+        <CardContent>
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            noValidate
+            className="space-y-4"
           >
-            {isSubmitting ? "Signing in…" : "Sign in"}
-          </button>
-        </form>
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                aria-invalid={errors.email ? true : undefined}
+                aria-describedby={errors.email ? "email-error" : undefined}
+                {...register("email")}
+              />
+              {errors.email ? (
+                <p
+                  id="email-error"
+                  role="alert"
+                  className="text-xs text-destructive"
+                >
+                  {errors.email.message}
+                </p>
+              ) : null}
+            </div>
 
-        <p className="mt-4 text-sm text-slate-500">
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                aria-invalid={errors.password ? true : undefined}
+                aria-describedby={errors.password ? "password-error" : undefined}
+                {...register("password")}
+              />
+              {errors.password ? (
+                <p
+                  id="password-error"
+                  role="alert"
+                  className="text-xs text-destructive"
+                >
+                  {errors.password.message}
+                </p>
+              ) : null}
+            </div>
+
+            {errors.root?.server ? (
+              <Alert variant="destructive">
+                <AlertDescription>{errors.root.server.message}</AlertDescription>
+              </Alert>
+            ) : null}
+
+            <Button type="submit" disabled={isSubmitting} className="w-full">
+              {isSubmitting ? "Signing in…" : "Sign in"}
+            </Button>
+          </form>
+        </CardContent>
+
+        <CardFooter className="justify-center text-sm text-muted-foreground">
           Need to submit a ticket?{" "}
-          <Link to="/submit" className="font-medium text-slate-900 underline">
+          <Link
+            to="/submit"
+            className={cn(
+              buttonVariants({ variant: "link" }),
+              "h-auto px-1 text-sm",
+            )}
+          >
             Open the form
           </Link>
-        </p>
-
-      </div>
+        </CardFooter>
+      </Card>
     </div>
   );
 }

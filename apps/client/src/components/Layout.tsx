@@ -1,14 +1,17 @@
 import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { authClient } from "../lib/auth-client";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-lg px-3 py-2 text-sm font-medium ${
+  cn(
+    "inline-flex h-8 items-center justify-center rounded-lg px-3 text-sm font-medium transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
     isActive
-      ? "bg-slate-900 text-white"
-      : "text-slate-600 hover:bg-slate-200"
-  }`;
+      ? "bg-primary text-primary-foreground"
+      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+  );
 
 export function Layout() {
   const { data } = authClient.useSession();
@@ -42,9 +45,12 @@ export function Layout() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-slate-200 bg-white">
+      <header className="border-b border-border bg-background">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
-          <Link to="/" className="text-lg font-semibold tracking-tight">
+          <Link
+            to="/"
+            className="text-lg font-semibold tracking-tight text-foreground"
+          >
             Ticket Management
           </Link>
 
@@ -64,20 +70,23 @@ export function Layout() {
 
           <div className="flex items-center gap-3">
             <div className="text-right">
-              <p className="text-sm font-medium">{data?.user.name}</p>
-              <p className="text-xs text-slate-500">{data?.user.role}</p>
+              <p className="text-sm font-medium text-foreground">
+                {data?.user.name}
+              </p>
+              <p className="text-xs text-muted-foreground">{data?.user.role}</p>
             </div>
             <div className="flex flex-col items-end gap-1">
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={handleSignOut}
                 disabled={signingOut}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
               >
                 {signingOut ? "Signing out…" : "Sign out"}
-              </button>
+              </Button>
               {signOutError ? (
-                <p role="alert" className="text-xs text-rose-700">
+                <p role="alert" className="text-xs text-destructive">
                   {signOutError}
                 </p>
               ) : null}
