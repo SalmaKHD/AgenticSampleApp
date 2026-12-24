@@ -10,12 +10,15 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@hookform/resolvers": "^7.0.27",
     "@tanstack/react-query": "latest",
     "@ticket/shared": "workspace:*",
     "better-auth": "latest",
     "react": "latest",
     "react-dom": "latest",
-    "react-router-dom": "latest"
+    "react-hook-form": "^7.94.0",
+    "react-router-dom": "latest",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "latest",

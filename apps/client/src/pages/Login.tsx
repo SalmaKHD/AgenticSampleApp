@@ -1,14 +1,33 @@
-import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import { authClient } from "../lib/auth-client";
+
+const loginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, "Email is required")
+    .pipe(z.email("Enter a valid email address")),
+  password: z.string().min(1, "Password is required"),
+});
+
+type LoginFormValues = z.infer<typeof loginSchema>;
 
 export function Login() {
   const { data, isPending } = authClient.useSession();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const {
+    register,
+    handleSubmit,
+    setError,
+    clearErrors,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: "", password: "" },
+  });
 
   if (isPending) {
     return <p className="p-8 text-sm text-slate-500">Loading…</p>;
@@ -18,20 +37,27 @@ export function Login() {
     return <Navigate to="/" replace />;
   }
 
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    setSubmitting(true);
-    setError(null);
+  const onSubmit = async (values: LoginFormValues) => {
+    clearErrors("root.server");
 
-    const result = await authClient.signIn.email({ email, password });
-    setSubmitting(false);
+    try {
+      const result = await authClient.signIn.email(values);
 
-    if (result.error) {
-      setError(result.error.message ?? "Could not sign in");
-      return;
+      if (result.error) {
+        setError("root.server", {
+          type: "server",
+          message: result.error.message ?? "Could not sign in",
+        });
+        return;
+      }
+
+      navigate("/", { replace: true });
+    } catch {
+      setError("root.server", {
+        type: "server",
+        message: "Could not sign in. Please try again.",
+      });
     }
-
-    navigate("/", { replace: true });
   };
 
   return (
@@ -42,43 +68,68 @@ export function Login() {
           Agent access to the ticket dashboard.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          noValidate
+          className="mt-6 space-y-4"
+        >
           <label className="block">
             <span className="text-sm font-medium">Email</span>
             <input
               type="email"
-              required
               autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
+              aria-invalid={errors.email ? true : undefined}
+              aria-describedby={errors.email ? "email-error" : undefined}
+              {...register("email")}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none aria-[invalid=true]:border-rose-500"
             />
+            {errors.email ? (
+              <p
+                id="email-error"
+                role="alert"
+                className="mt-1 text-xs text-rose-700"
+              >
+                {errors.email.message}
+              </p>
+            ) : null}
           </label>
 
           <label className="block">
             <span className="text-sm font-medium">Password</span>
             <input
               type="password"
-              required
               autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
+              aria-invalid={errors.password ? true : undefined}
+              aria-describedby={errors.password ? "password-error" : undefined}
+              {...register("password")}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none aria-[invalid=true]:border-rose-500"
             />
+            {errors.password ? (
+              <p
+                id="password-error"
+                role="alert"
+                className="mt-1 text-xs text-rose-700"
+              >
+                {errors.password.message}
+              </p>
+            ) : null}
           </label>
 
-          {error ? (
-            <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {error}
+          {errors.root?.server ? (
+            <p
+              role="alert"
+              className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700"
+            >
+              {errors.root.server.message}
             </p>
           ) : null}
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={isSubmitting}
             className="w-full rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-60"
           >
-            {submitting ? "Signing in…" : "Sign in"}
+            {isSubmitting ? "Signing in…" : "Sign in"}
           </button>
         </form>
 
@@ -89,11 +140,6 @@ export function Login() {
           </Link>
         </p>
 
-        {import.meta.env.DEV ? (
-          <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
-            Seeded admin (dev): admin@example.com / admin12345
-          </p>
-        ) : null}
       </div>
     </div>
   );
