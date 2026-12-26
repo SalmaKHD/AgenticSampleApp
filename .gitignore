@@ -11,8 +11,8 @@ apps/server/.pglite-test
 apps/server/.env.test
 
 # Playwright
-playwright-report
-test-results
-blob-report
+e2e/playwright-report
+e2e/test-results
+e2e/blob-report
 playwright/.cache
 e2e/.auth

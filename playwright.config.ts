@@ -42,9 +42,9 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   reporter: [
     ["list"],
-    ["html", { outputFolder: "playwright-report", open: "never" }],
+    ["html", { outputFolder: "./e2e/playwright-report", open: "never" }],
   ],
-  outputDir: "test-results",
+  outputDir: "./e2e/test-results",
   globalSetup: "./e2e/global-setup.ts",
   use: {
     baseURL: E2E_WEB_URL,
